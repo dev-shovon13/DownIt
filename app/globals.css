@@ -1,0 +1,375 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-heading: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-hairline: var(--hairline);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --shadow-soft: var(--elev-1);
+  --shadow-raised: var(--elev-2);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/*
+ * Light: off-white ground, white surfaces, deep violet ink.
+ * All neutrals carry a faint violet tint (hue 286) so the palette reads as one.
+ */
+:root {
+  --background: oklch(0.984 0.003 286);
+  --foreground: oklch(0.19 0.014 286);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.19 0.014 286);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.19 0.014 286);
+  --primary: oklch(0.47 0.2 285);
+  --primary-foreground: oklch(0.99 0.004 286);
+  --secondary: oklch(0.962 0.006 286);
+  --secondary-foreground: oklch(0.25 0.02 286);
+  --muted: oklch(0.962 0.006 286);
+  --muted-foreground: oklch(0.49 0.016 286);
+  --accent: oklch(0.955 0.024 288);
+  --accent-foreground: oklch(0.4 0.18 285);
+  --destructive: oklch(0.54 0.2 25);
+  --destructive-foreground: oklch(0.47 0.18 25);
+  --success: oklch(0.52 0.13 155);
+  --warning: oklch(0.6 0.13 70);
+  --border: oklch(0.912 0.006 286);
+  --hairline: oklch(0.88 0.008 286);
+  --input: oklch(0.89 0.008 286);
+  --ring: oklch(0.55 0.2 285);
+  --radius: 0.625rem;
+  --elev-1: 0 1px 2px oklch(0.25 0.03 286 / 0.05), 0 4px 16px -8px oklch(0.25 0.05 286 / 0.1);
+  --elev-2: 0 1px 2px oklch(0.25 0.03 286 / 0.06), 0 12px 32px -12px oklch(0.3 0.08 286 / 0.18);
+  --glow: oklch(0.47 0.2 285 / 0.07);
+  --perforation: oklch(0.82 0.01 286);
+}
+
+/* Dark: deep charcoal ground, lifted charcoal surfaces, soft violet. */
+.dark {
+  --background: oklch(0.165 0.006 286);
+  --foreground: oklch(0.955 0.004 286);
+  --card: oklch(0.2 0.007 286);
+  --card-foreground: oklch(0.955 0.004 286);
+  --popover: oklch(0.22 0.008 286);
+  --popover-foreground: oklch(0.955 0.004 286);
+  --primary: oklch(0.75 0.13 290);
+  --primary-foreground: oklch(0.2 0.04 290);
+  --secondary: oklch(0.245 0.008 286);
+  --secondary-foreground: oklch(0.93 0.006 286);
+  --muted: oklch(0.245 0.008 286);
+  --muted-foreground: oklch(0.72 0.014 286);
+  --accent: oklch(0.27 0.03 288);
+  --accent-foreground: oklch(0.85 0.09 290);
+  --destructive: oklch(0.66 0.18 25);
+  --destructive-foreground: oklch(0.75 0.14 25);
+  --success: oklch(0.72 0.14 155);
+  --warning: oklch(0.78 0.13 75);
+  --border: oklch(1 0 0 / 0.08);
+  --hairline: oklch(1 0 0 / 0.12);
+  --input: oklch(1 0 0 / 0.13);
+  --ring: oklch(0.75 0.13 290);
+  --elev-1: 0 1px 2px oklch(0 0 0 / 0.3), 0 4px 16px -8px oklch(0 0 0 / 0.4);
+  --elev-2: 0 1px 2px oklch(0 0 0 / 0.35), 0 16px 40px -16px oklch(0 0 0 / 0.6);
+  --glow: oklch(0.75 0.13 290 / 0.06);
+  --perforation: oklch(1 0 0 / 0.18);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-color: var(--hairline) transparent;
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    font-feature-settings: "ss01", "cv11";
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 22%, transparent);
+    color: var(--foreground);
+  }
+  input,
+  textarea {
+    caret-color: var(--primary);
+  }
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  /* No double-tap zoom delay on controls. */
+  a,
+  button,
+  [role="button"],
+  [role="tab"],
+  input,
+  label {
+    touch-action: manipulation;
+  }
+  /* Installed (standalone) app: no rubber-band bounce or pull-to-refresh chrome. */
+  @media (display-mode: standalone) {
+    html,
+    body {
+      overscroll-behavior-y: none;
+    }
+  }
+  /* Phones and touch screens: no visible scrollbars, like a native app. Scrolling still works. */
+  @media (max-width: 639.98px), (pointer: coarse) {
+    html,
+    body,
+    * {
+      scrollbar-width: none;
+    }
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar,
+    *::-webkit-scrollbar {
+      display: none;
+    }
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--hairline);
+    border-radius: 999px;
+    border: 3px solid var(--background);
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer components {
+  /* Small uppercase spec labels: format, resolution, size. */
+  .spec {
+    @apply font-mono text-[0.6875rem] font-medium tracking-[0.08em] uppercase tabular-nums;
+  }
+
+  /*
+   * Claim ticket. A body and a tear-off stub separated by a perforated seam
+   * with two punched notches. The notches are real holes (mask), so the
+   * ticket sits on any ground.
+   */
+  .ticket {
+    --notch: 7px;
+    --stub: 8.5rem;
+    --seam-x: calc(100% - var(--stub));
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--stub);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    -webkit-mask:
+      radial-gradient(circle at var(--seam-x) 0, #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) top / 100% 51% no-repeat,
+      radial-gradient(circle at var(--seam-x) 100%, #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
+    mask:
+      radial-gradient(circle at var(--seam-x) 0, #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) top / 100% 51% no-repeat,
+      radial-gradient(circle at var(--seam-x) 100%, #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
+  }
+  .ticket-seam {
+    position: absolute;
+    top: calc(var(--notch) + 4px);
+    bottom: calc(var(--notch) + 4px);
+    left: var(--seam-x);
+    width: 1px;
+    transform: translateX(-0.5px);
+    background-image: linear-gradient(to bottom, var(--perforation) 55%, transparent 0);
+    background-size: 1px 7px;
+    pointer-events: none;
+  }
+  /* State by form as well as colour. */
+  .ticket[data-status="queued"] {
+    border-style: dashed;
+    border-color: var(--hairline);
+  }
+  .ticket[data-status="processing"] .ticket-seam {
+    background-image: linear-gradient(to bottom, var(--primary) 55%, transparent 0);
+    animation: seam-run 0.9s linear infinite;
+  }
+  .ticket[data-status="ready"] {
+    border-color: color-mix(in oklch, var(--primary) 35%, var(--border));
+  }
+  .ticket[data-status="ready"] .ticket-seam {
+    background-image: linear-gradient(to bottom, color-mix(in oklch, var(--primary) 60%, transparent) 55%, transparent 0);
+  }
+  .ticket[data-status="failed"] {
+    border-color: color-mix(in oklch, var(--destructive) 45%, var(--border));
+  }
+  .ticket[data-status="expired"] {
+    background: color-mix(in oklch, var(--card) 55%, var(--background));
+  }
+  .ticket[data-status="expired"] .ticket-no,
+  .ticket-row[data-status="expired"] .ticket-no {
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+  .ticket-ghost {
+    background: transparent;
+    border-style: dashed;
+    border-color: var(--hairline);
+  }
+
+  /*
+   * Narrow containers (phones, the desktop ticket rail): a boarding-pass ticket.
+   * The stub tears off along the bottom, so the action gets the full width and
+   * the notches punch the left and right edges. Matches Tailwind's @lg (32rem).
+   */
+  @container (width < 32rem) {
+    .ticket {
+      --stub-h: 3.5rem;
+      --seam-y: calc(100% - var(--stub-h));
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto var(--stub-h);
+      -webkit-mask:
+        radial-gradient(circle at 0 var(--seam-y), #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) left / 51% 100% no-repeat,
+        radial-gradient(circle at 100% var(--seam-y), #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) right / 51% 100% no-repeat;
+      mask:
+        radial-gradient(circle at 0 var(--seam-y), #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) left / 51% 100% no-repeat,
+        radial-gradient(circle at 100% var(--seam-y), #0000 var(--notch), #000 calc(var(--notch) + 0.5px)) right / 51% 100% no-repeat;
+    }
+    .ticket .ticket-seam {
+      top: var(--seam-y);
+      bottom: auto;
+      left: calc(var(--notch) + 4px);
+      right: calc(var(--notch) + 4px);
+      width: auto;
+      height: 1px;
+      transform: translateY(-0.5px);
+      background-image: linear-gradient(to right, var(--perforation) 55%, transparent 0);
+      background-size: 7px 1px;
+    }
+    .ticket[data-status="processing"] .ticket-seam {
+      background-image: linear-gradient(to right, var(--primary) 55%, transparent 0);
+      animation-name: seam-run-x;
+    }
+    .ticket[data-status="ready"] .ticket-seam {
+      background-image: linear-gradient(to right, color-mix(in oklch, var(--primary) 60%, transparent) 55%, transparent 0);
+    }
+  }
+  @keyframes seam-run {
+    to {
+      background-position: 0 7px;
+    }
+  }
+  @keyframes seam-run-x {
+    to {
+      background-position: 7px 0;
+    }
+  }
+
+  /* Toast icon for an automatic download: the arrow drops into the tray. */
+  .dl-arrow {
+    animation: dl-drop 0.9s cubic-bezier(0.16, 1, 0.3, 1) 3 both;
+  }
+  .dl-tray {
+    transform-origin: 50% 100%;
+    animation: dl-land 0.9s ease-out 3 both;
+  }
+  @keyframes dl-drop {
+    0% {
+      transform: translateY(-8px);
+      opacity: 0;
+    }
+    40% {
+      opacity: 1;
+    }
+    65%,
+    100% {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  @keyframes dl-land {
+    0%,
+    55% {
+      transform: scaleX(1);
+    }
+    70% {
+      transform: scaleX(1.18);
+    }
+    100% {
+      transform: scaleX(1);
+    }
+  }
+
+  /* Persistent app chrome (app bar, tab bar): not selectable, no long-press callout. */
+  .app-chrome {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* Horizontal chip rows scroll like native segmented filters. */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket[data-status="processing"] .ticket-seam,
+  .dl-arrow,
+  .dl-tray {
+    animation: none;
+  }
+}
