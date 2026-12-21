@@ -17,8 +17,8 @@ export interface CreateDownloadInput {
  * in a stored analysis. Returns `created: false` when an equivalent job is
  * already in flight or still downloadable.
  */
-export function createDownload(input: CreateDownloadInput): { job: JobRow; created: boolean } {
-  const analysis = getAnalysis(input.ownerId, input.analysisId);
+export async function createDownload(input: CreateDownloadInput): Promise<{ job: JobRow; created: boolean }> {
+  const analysis = await getAnalysis(input.ownerId, input.analysisId);
   if (!analysis) throw new AppError("ANALYSIS_EXPIRED", "Analyze the link again to continue.");
   if (analysis.expired) throw new AppError("ANALYSIS_EXPIRED", "This analysis is out of date. Analyze the link again.");
 
@@ -39,20 +39,20 @@ export function createDownload(input: CreateDownloadInput): { job: JobRow; creat
     captionFormat,
     formatLabel: resolved.label,
   };
-  const existing = findReusableJob(request);
+  const existing = await findReusableJob(request);
   if (existing) return { job: existing, created: false };
-  return { job: createJob(request), created: true };
+  return { job: await createJob(request), created: true };
 }
 
 export async function removeDownload(ownerId: string, id: string): Promise<boolean> {
-  const removed = deleteJob(ownerId, id);
+  const removed = await deleteJob(ownerId, id);
   if (!removed) return false;
   if (removed.fileKey) await getStorage().delete(removed.fileKey);
   return true;
 }
 
 export async function clearHistory(ownerId: string): Promise<number> {
-  const keys = clearJobs(ownerId);
+  const keys = await clearJobs(ownerId);
   const storage = getStorage();
   await Promise.all(keys.map((k) => storage.delete(k)));
   return keys.length;

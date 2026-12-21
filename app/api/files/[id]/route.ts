@@ -24,7 +24,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
     const ownerId = await readOwner();
     if (!parsed.success || !ownerId) throw new AppError("JOB_NOT_FOUND", "That file doesn't exist.");
 
-    const job = getJob(ownerId, parsed.data);
+    const job = await getJob(ownerId, parsed.data);
     if (!job) throw new AppError("JOB_NOT_FOUND", "That file doesn't exist.");
     if (effectiveStatus(job.status, job.expires_at) === "expired") {
       throw new AppError("EXPIRED", "This file has expired.");
@@ -35,7 +35,17 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/files/[i
     if (!verifyFileToken(job.id, token)) throw new AppError("FORBIDDEN", "This download link is invalid.");
     if (!isAllowedMime(job.kind, job.mime)) throw new AppError("FORBIDDEN", "This file can't be served.");
 
-    const file = await getStorage().open(job.file_key);
+    const storage = getStorage();
+    // Remote stores (Vercel Blob) serve the file themselves, so redirect once the checks pass.
+    const direct = storage.directDownloadUrl?.(job.file_key);
+    if (direct) {
+      return new Response(null, {
+        status: 302,
+        headers: { location: direct, "cache-control": "private, no-store", "referrer-policy": "no-referrer" },
+      });
+    }
+
+    const file = await storage.open(job.file_key);
     if (!file) throw new AppError("EXPIRED", "This file is no longer available.");
 
     return new Response(Readable.toWeb(file.stream as Readable) as ReadableStream, {

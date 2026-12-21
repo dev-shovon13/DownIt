@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { isServerless } from "@/lib/runtime";
 
 function int(name: string, fallback: number, min = 0): number {
   const raw = process.env[name];
@@ -49,13 +50,25 @@ export interface ServerConfig {
   workerPollMs: number;
   workerConcurrency: number;
   jobStaleMinutes: number;
+  /** Postgres connection string. Set: jobs live in Postgres instead of the local SQLite file. */
+  databaseUrl: string | null;
+  /**
+   * Vercel Blob: a read-write token, or a store id (authenticated with Vercel's
+   * OIDC token). Either one set: files live in Blob instead of the local disk.
+   */
+  blobToken: string | null;
+  blobStoreId: string | null;
 }
 
 let cached: ServerConfig | null = null;
 
 export function getConfig(): ServerConfig {
   if (cached) return cached;
-  const dataDir = path.resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR?.trim() || ".data");
+  // Serverless functions can only write to /tmp, and only until the instance stops.
+  const serverless = isServerless();
+  const dataDir = path.resolve(
+    /*turbopackIgnore: true*/ process.env.DATA_DIR?.trim() || (serverless ? "/tmp/downit" : ".data"),
+  );
   cached = {
     dataDir,
     storageDir: path.resolve(/*turbopackIgnore: true*/ process.env.STORAGE_DIR?.trim() || path.join(dataDir, "files")),
@@ -63,12 +76,15 @@ export function getConfig(): ServerConfig {
     fileTtlMinutes: int("FILE_TTL_MINUTES", 60, 1),
     analysisTtlMinutes: int("ANALYSIS_TTL_MINUTES", 120, 5),
     historyRetentionDays: int("HISTORY_RETENTION_DAYS", 7, 1),
-    maxFileSizeBytes: int("MAX_FILE_SIZE_MB", 500, 1) * 1024 * 1024,
+    // /tmp on Vercel holds 500 MB, and merging needs the video, the audio and the result at once.
+    maxFileSizeBytes: int("MAX_FILE_SIZE_MB", serverless ? 150 : 500, 1) * 1024 * 1024,
     requestTimeoutMs: int("REQUEST_TIMEOUT_MS", 10_000, 1000),
-    downloadTimeoutMs: int("DOWNLOAD_TIMEOUT_MS", 10 * 60_000, 5000),
+    // A serverless job must finish (and upload) within the function's 300 s limit.
+    downloadTimeoutMs: int("DOWNLOAD_TIMEOUT_MS", serverless ? 200_000 : 10 * 60_000, 5000),
     rateLimitAnalyzePerMinute: int("RATE_LIMIT_ANALYZE_PER_MIN", 20, 1),
     rateLimitDownloadsPerMinute: int("RATE_LIMIT_DOWNLOADS_PER_MIN", 10, 1),
-    trustProxy: bool("TRUST_PROXY"),
+    // Vercel's edge sets X-Forwarded-For itself, so it can be trusted there.
+    trustProxy: process.env.TRUST_PROXY?.trim() ? bool("TRUST_PROXY") : serverless,
     youtubeApiKey: str("YOUTUBE_API_KEY"),
     youtubeOAuthAccessToken: str("YOUTUBE_OAUTH_ACCESS_TOKEN"),
     facebookAccessToken: str("FACEBOOK_ACCESS_TOKEN"),
@@ -80,7 +96,10 @@ export function getConfig(): ServerConfig {
     ytDlpPath: str("YTDLP_PATH"),
     workerPollMs: int("WORKER_POLL_MS", 1500, 200),
     workerConcurrency: int("WORKER_CONCURRENCY", 2, 1),
-    jobStaleMinutes: int("JOB_STALE_MINUTES", 30, 1),
+    jobStaleMinutes: int("JOB_STALE_MINUTES", serverless ? 6 : 30, 1),
+    databaseUrl: str("DATABASE_URL") ?? str("POSTGRES_URL"),
+    blobToken: str("BLOB_READ_WRITE_TOKEN"),
+    blobStoreId: str("BLOB_STORE_ID"),
   };
   return cached;
 }

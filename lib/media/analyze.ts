@@ -26,6 +26,6 @@ export async function analyzeUrl(rawUrl: string, ownerId: string): Promise<Analy
     }
     throw error;
   }
-  const analysisId = saveAnalysis(ownerId, media, ctx.config.analysisTtlMinutes);
+  const analysisId = await saveAnalysis(ownerId, media, ctx.config.analysisTtlMinutes);
   return { analysisId, media };
 }

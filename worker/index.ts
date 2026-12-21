@@ -1,6 +1,6 @@
 /**
  * Standalone worker process: `npm run worker`.
- * Claims queued jobs from the shared SQLite store, produces files into
+ * Claims queued jobs from the shared job store, produces files into
  * temporary storage, and runs expiry/retention cleanup.
  */
 import { startWorker } from "@/lib/jobs/runner";

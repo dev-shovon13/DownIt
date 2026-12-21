@@ -112,7 +112,7 @@ describe("downloads API", () => {
     res = await createPOST(post("/api/downloads", { analysisId, kind: "video", optionId: "source" }));
     expect(res.status).toBe(200); // reused, not duplicated
 
-    await processJob(claimNextJob("w")!, quiet);
+    await processJob((await claimNextJob("w"))!, quiet);
 
     res = await jobGET(new NextRequest(`${BASE}/api/downloads/${job.id}`), params(job.id));
     const polled = (await res.json()).job;
@@ -151,7 +151,7 @@ describe("downloads API", () => {
   it("reports expired files with 410", async () => {
     const { analysisId } = await analyzeOk();
     const { job } = await (await createPOST(post("/api/downloads", { analysisId, kind: "video", optionId: "source" }))).json();
-    await processJob(claimNextJob("w")!, quiet);
+    await processJob((await claimNextJob("w"))!, quiet);
     const { job: ready } = await (await jobGET(new NextRequest(`${BASE}/api/downloads/${job.id}`), params(job.id))).json();
     getDb().prepare("UPDATE jobs SET expires_at = ? WHERE id = ?").run(Date.now() - 1, job.id);
     const res = await fileGET(new NextRequest(`${BASE}${ready.downloadUrl}`), params(job.id));
@@ -164,7 +164,7 @@ describe("downloads API", () => {
   it("hides jobs from other browsers, including file delivery", async () => {
     const { analysisId } = await analyzeOk();
     const { job } = await (await createPOST(post("/api/downloads", { analysisId, kind: "video", optionId: "source" }))).json();
-    await processJob(claimNextJob("w")!, quiet);
+    await processJob((await claimNextJob("w"))!, quiet);
     const { job: ready } = await (await jobGET(new NextRequest(`${BASE}/api/downloads/${job.id}`), params(job.id))).json();
 
     jar.clear(); // a different browser
@@ -177,7 +177,7 @@ describe("downloads API", () => {
     setAdapterForTests("facebook", fakeAdapter({ produce: async () => { throw new AppError("PROVIDER_ERROR", "Temporary."); } }));
     const { analysisId } = await analyzeOk();
     const { job } = await (await createPOST(post("/api/downloads", { analysisId, kind: "video", optionId: "source" }))).json();
-    await processJob(claimNextJob("w")!, quiet);
+    await processJob((await claimNextJob("w"))!, quiet);
     let res = await jobRetry(post(`/api/downloads/${job.id}`), params(job.id));
     expect(res.status).toBe(202);
     expect((await res.json()).job.status).toBe("queued");

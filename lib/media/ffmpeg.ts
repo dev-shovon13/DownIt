@@ -7,6 +7,7 @@ import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { getConfig } from "@/lib/config";
 import { AppError } from "@/lib/errors/app-error";
+import { bundledBinary } from "./bundled";
 
 let detected: { at: number; value: Promise<string | null> } | null = null;
 const RETRY_MISSING_MS = 60_000;
@@ -35,7 +36,8 @@ function probe(bin: string): Promise<boolean> {
 
 /** Places to look when FFMPEG_PATH is unset. */
 function candidates(): string[] {
-  const list = ["ffmpeg"];
+  const bundled = bundledBinary("ffmpeg");
+  const list = bundled ? [bundled, "ffmpeg"] : ["ffmpeg"];
   // winget changes PATH only for processes started after the install, so a running
   // server also looks where winget puts the binary: a Links shortcut, or (when it
   // can't create one) the package's own bin folder.
@@ -67,8 +69,8 @@ export function wingetPackageBinaries(packagesDir: string): string[] {
 }
 
 /**
- * Resolves the FFmpeg binary (FFMPEG_PATH, else "ffmpeg" on PATH, else the
- * winget location on Windows), or null. A miss is re-checked after a minute,
+ * Resolves the FFmpeg binary (FFMPEG_PATH, else the one bundled in ./bin,
+ * else "ffmpeg" on PATH, else the winget location on Windows), or null. A miss is re-checked after a minute,
  * so installing FFmpeg doesn't require a restart.
  */
 export function findFfmpeg(): Promise<string | null> {

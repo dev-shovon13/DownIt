@@ -4,7 +4,11 @@ import { errorResponse, json } from "@/lib/api/respond";
 import { AppError } from "@/lib/errors/app-error";
 import { getJob, requeueJob, toPublicJob } from "@/lib/jobs/repository";
 import { removeDownload } from "@/lib/jobs/service";
+import { dispatchJob, dispatchUpkeep } from "@/lib/jobs/dispatch";
 import { assertSameOrigin, readOwner } from "@/lib/security/request";
+
+/** On Vercel, retried and rescued jobs run in this function after the response (see lib/jobs/dispatch.ts). */
+export const maxDuration = 300;
 
 async function ownerAndId(ctx: RouteContext<"/api/downloads/[id]">) {
   const { id } = await ctx.params;
@@ -18,8 +22,9 @@ async function ownerAndId(ctx: RouteContext<"/api/downloads/[id]">) {
 export async function GET(_request: NextRequest, ctx: RouteContext<"/api/downloads/[id]">) {
   try {
     const { ownerId, id } = await ownerAndId(ctx);
-    const row = getJob(ownerId, id);
+    const row = await getJob(ownerId, id);
     if (!row) throw new AppError("JOB_NOT_FOUND", "That download doesn't exist.");
+    if (row.status === "queued" || row.status === "processing") dispatchUpkeep();
     return json({ job: toPublicJob(row) });
   } catch (error) {
     return errorResponse(error);
@@ -31,10 +36,11 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/downloa
   try {
     assertSameOrigin(request);
     const { ownerId, id } = await ownerAndId(ctx);
-    const row = getJob(ownerId, id);
+    const row = await getJob(ownerId, id);
     if (!row) throw new AppError("JOB_NOT_FOUND", "That download doesn't exist.");
     if (row.status !== "failed") throw new AppError("BAD_REQUEST", "Only failed downloads can be retried.");
-    const updated = requeueJob(ownerId, id);
+    const updated = await requeueJob(ownerId, id);
+    if (updated?.status === "queued") dispatchJob(id);
     return json({ job: toPublicJob(updated ?? row) }, 202);
   } catch (error) {
     return errorResponse(error);

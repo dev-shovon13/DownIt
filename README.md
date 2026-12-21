@@ -64,24 +64,28 @@ All variables are documented in [.env.example](.env.example).
 | Variable | Default | Purpose |
 |---|---|---|
 | `SESSION_SECRET` | none, **required in production** | At least 32 characters. Signs the anonymous browser cookie and download links. In development, a secret is generated and kept in `DATA_DIR/.session-secret` if this is unset. |
-| `DATA_DIR` | `.data` | SQLite database and temporary files. **The web server and the worker must share it.** |
+| `DATA_DIR` | `.data` (`/tmp/downit` on Vercel) | SQLite database and temporary files. **The web server and the worker must share it.** |
+| `DATABASE_URL` | none | Postgres connection string. Set: jobs and analyses live in Postgres instead of SQLite. Required on Vercel. |
+| `BLOB_READ_WRITE_TOKEN` / `BLOB_STORE_ID` | none | Vercel Blob store. Set: files live in Blob instead of `STORAGE_DIR`. Required on Vercel. |
+| `CRON_SECRET` | none | Vercel only: authorizes the daily cleanup cron. |
+| `SITE_URL` | none | Public URL, for absolute link-preview image URLs (not needed on Vercel). |
 | `STORAGE_DIR` | `DATA_DIR/files` | Where prepared files are kept until they expire. |
 | `DOWNIT_EMBEDDED_WORKER` | on in development, off in production | `1` runs the worker inside the Next.js process (single-process hosting); `0` turns it off. |
 | `FILE_TTL_MINUTES` | `60` | How long a prepared file can be downloaded before it is deleted. |
 | `ANALYSIS_TTL_MINUTES` | `120` | How long an analysis can be used to create tickets. |
 | `HISTORY_RETENTION_DAYS` | `7` | When history rows are purged. |
-| `MAX_FILE_SIZE_MB` | `500` | Hard cap on any prepared file; larger downloads are aborted. |
+| `MAX_FILE_SIZE_MB` | `500` (`150` on Vercel) | Hard cap on any prepared file; larger downloads are aborted. |
 | `REQUEST_TIMEOUT_MS` | `10000` | Timeout for metadata requests to platform APIs. |
-| `DOWNLOAD_TIMEOUT_MS` | `600000` | Timeout for a single file transfer. |
+| `DOWNLOAD_TIMEOUT_MS` | `600000` (`200000` on Vercel) | Timeout for a single file transfer. |
 | `RATE_LIMIT_ANALYZE_PER_MIN` | `20` | Analyze requests per client per minute. |
 | `RATE_LIMIT_DOWNLOADS_PER_MIN` | `10` | New tickets per client per minute. |
-| `TRUST_PROXY` | `0` | `1` reads the client IP from `X-Forwarded-For`. Enable only behind a proxy that sets it. |
+| `TRUST_PROXY` | `0` (`1` on Vercel) | `1` reads the client IP from `X-Forwarded-For`. Enable only behind a proxy that sets it. |
 | `WORKER_POLL_MS` | `1500` | How often an idle worker checks for queued jobs. |
 | `WORKER_CONCURRENCY` | `2` | Jobs processed in parallel per worker process. |
-| `JOB_STALE_MINUTES` | `30` | A job held longer than this by a crashed worker is requeued. |
+| `JOB_STALE_MINUTES` | `30` (`6` on Vercel) | A job held longer than this by a crashed worker is requeued. |
 | `FFMPEG_PATH` | auto-detect | Enables merged YouTube qualities (720p and up), MP3 conversion, and Facebook audio. |
 | `YTDLP_ENABLED` | `1` | `0` turns off YouTube file extraction through yt-dlp. |
-| `YTDLP_PATH` | auto-detect | Explicit yt-dlp binary; otherwise `yt-dlp` on PATH, then `python -m yt_dlp`. |
+| `YTDLP_PATH` | auto-detect | Explicit yt-dlp binary; otherwise `bin/yt-dlp` (bundled on Vercel), `yt-dlp` on PATH, then `python -m yt_dlp`. |
 | `YOUTUBE_API_KEY` | none | YouTube Data API v3: duration, privacy, age and region status, caption track list. |
 | `YOUTUBE_OAUTH_ACCESS_TOKEN` | none | The channel owner's OAuth token (`youtube.force-ssl`); enables caption file downloads for that channel's videos. |
 | `FACEBOOK_ACCESS_TOKEN` | none | Graph API Page or user token that can read the videos you manage. |
@@ -155,7 +159,30 @@ Job states: `queued → processing → ready → expired`, or `failed`. Failed j
 
 ## Production deployment
 
-DownIt is designed for a **self-hosted Node host** (VPS, bare metal or Docker) running two processes that share one data directory:
+DownIt runs in two ways:
+
+- **[Vercel](#vercel)** (serverless): jobs in Postgres, files in Vercel Blob, yt-dlp and FFmpeg bundled at build time.
+- **Self-hosted** (VPS, bare metal or Docker): SQLite and files on local disk, with a separate worker process.
+
+The code picks the mode from the environment: `VERCEL=1` means serverless, `DATABASE_URL` switches the job store to Postgres, and a Blob store (`BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID`) switches file storage to Blob.
+
+### Vercel
+
+1. **Database.** In the project, open **Storage**, create a **Neon** (Postgres) database and connect it to the project. That sets `DATABASE_URL`. DownIt creates its tables on first use.
+2. **File storage.** In **Storage**, create a **Blob** store with **public** access and connect it. That sets `BLOB_READ_WRITE_TOKEN` (or `BLOB_STORE_ID`).
+3. **Secrets.** Under **Settings → Environment Variables**, add `SESSION_SECRET` (32+ random characters) and `CRON_SECRET` (any random string; Vercel sends it to the daily cleanup cron).
+4. **Deploy.** `npm run build` runs `scripts/fetch-binaries.mjs` first, which downloads static Linux builds of yt-dlp (the latest release, checked against its SHA-256 sums) and FFmpeg into `bin/`. `next.config.ts` ships them with the analyze and download functions only.
+
+How it behaves there:
+
+- **Jobs** run in the function that queued them, right after the response (`after()` in `lib/jobs/dispatch.ts`), within the routes' `maxDuration` of 300 seconds. If a function dies mid-job, cleanup requeues the job after `JOB_STALE_MINUTES` (6 by default on Vercel), and the next status poll runs it.
+- **Files** are uploaded to Blob under a random 128-bit folder. `/api/files/:id` still checks the owner cookie, the signed link and the expiry, then redirects to Blob, which serves the file under its real name. Files are deleted when they expire, by cleanup after requests and by the daily cron (`vercel.json`).
+- **Limits:** `MAX_FILE_SIZE_MB` defaults to 150 and `DOWNLOAD_TIMEOUT_MS` to 200 000, because a job must download, convert and upload within the 300-second function limit, using /tmp (500 MB) as scratch space. Long or high-quality videos may hit these.
+- **YouTube** often refuses requests from data-centre IP addresses ("Sign in to confirm you're not a bot"). DownIt never signs in, so some YouTube links fail there with that explanation. Facebook is usually unaffected.
+
+### Self-hosted
+
+Run two processes that share one data directory:
 
 ```bash
 npm ci
@@ -193,7 +220,7 @@ ExecStart=/usr/bin/npm run worker
 
 Use one image and two services (`npm run start` and `npm run worker`) that mount the same volume at `DATA_DIR`. For a single container, set `DOWNIT_EMBEDDED_WORKER=1` instead.
 
-Serverless hosting (for example Vercel) is not a fit as-is: the job store and temporary files are local. See [Storage](#storage) for how to swap them out.
+For serverless hosting, see [Vercel](#vercel).
 
 ---
 
@@ -210,11 +237,11 @@ Serverless hosting (for example Vercel) is not a fit as-is: the job store and te
 
 ## Storage
 
-- **Jobs and analyses:** SQLite at `DATA_DIR/downit.db` (WAL mode). Each job belongs to an anonymous browser ID from a signed, HttpOnly cookie. Every read, retry, delete and download checks ownership.
-- **Files:** `STORAGE_DIR`, named by random hex keys, never by user input. Paths are resolved and confined to the storage root. MIME types are checked against an allowlist before storing. Each file is written to a temporary name and moved into place only when complete and within the size limit.
+- **Jobs and analyses:** SQLite at `DATA_DIR/downit.db` (WAL mode), or Postgres when `DATABASE_URL` is set (`lib/db.ts`; the same SQL runs on both). Each job belongs to an anonymous browser ID from a signed, HttpOnly cookie. Every read, retry, delete and download checks ownership.
+- **Files:** `STORAGE_DIR`, or Vercel Blob when a Blob store is connected (`lib/storage/blob.ts`), named by random hex keys, never by user input. Paths are resolved and confined to the storage root. MIME types are checked against an allowlist before storing. Each file is written to a temporary name and moved into place only when complete and within the size limit.
 - **Retention:** files last `FILE_TTL_MINUTES`. No media is ever stored permanently.
 
-Both live behind interfaces (`FileStorage` in `lib/storage`, the repository in `lib/jobs/repository.ts`). Swapping in S3-compatible storage or Postgres/Redis for multi-host deployments means implementing those interfaces; route handlers and the worker don't change.
+Both live behind interfaces (`FileStorage` in `lib/storage`, the `Sql` driver in `lib/db.ts`). Another store, such as S3, means implementing `FileStorage`; route handlers and the worker don't change.
 
 ---
 

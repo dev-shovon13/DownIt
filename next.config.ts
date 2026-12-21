@@ -12,6 +12,13 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // On Vercel, yt-dlp and FFmpeg ship in ./bin (scripts/fetch-binaries.mjs). Only the
+  // routes that analyze or produce files need them.
+  outputFileTracingIncludes: {
+    "/api/analyze": ["./bin/**"],
+    "/api/downloads": ["./bin/**"],
+    "/api/downloads/*": ["./bin/**"],
+  },
   turbopack: {
     rules: {
       "*.css": {

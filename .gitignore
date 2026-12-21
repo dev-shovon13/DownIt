@@ -37,6 +37,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# yt-dlp and FFmpeg downloaded at build time (scripts/fetch-binaries.mjs)
+/bin/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

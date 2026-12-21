@@ -1,7 +1,8 @@
 /**
- * Temporary file storage. Keys are server-generated UUIDs: user input never
- * becomes part of a filesystem path. Swap LocalFileStorage for an
- * S3-compatible implementation of the same interface for multi-host setups.
+ * Temporary file storage. Keys are server-generated: user input never becomes
+ * part of a filesystem path. LocalFileStorage keeps files on this host's disk;
+ * BlobFileStorage (lib/storage/blob.ts) keeps them in Vercel Blob, for
+ * serverless hosting where the disk doesn't outlive the request.
  */
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -11,22 +12,36 @@ import { pipeline } from "node:stream/promises";
 import { Transform, type Readable } from "node:stream";
 import { getConfig } from "@/lib/config";
 import { AppError } from "@/lib/errors/app-error";
+import { isServerless } from "@/lib/runtime";
+import { BlobFileStorage } from "./blob";
 
 export interface StoredFile {
   key: string;
   sizeBytes: number;
 }
 
+/** What the file will be downloaded as. Remote stores serve it with this name and type. */
+export interface FileMeta {
+  name: string;
+  mime: string;
+}
+
 export interface FileStorage {
   /** Streams `source` into storage, aborting past `maxBytes`. */
-  put(source: Readable, maxBytes: number): Promise<StoredFile>;
-  putBuffer(data: Buffer, maxBytes: number): Promise<StoredFile>;
+  put(source: Readable, maxBytes: number, meta?: FileMeta): Promise<StoredFile>;
+  putBuffer(data: Buffer, maxBytes: number, meta?: FileMeta): Promise<StoredFile>;
   open(key: string): Promise<{ stream: Readable; sizeBytes: number } | null>;
   delete(key: string): Promise<void>;
   /** Creates a scratch file path for tools such as FFmpeg; caller deletes it. */
   scratchPath(extension: string): string;
   /** Adopts a scratch file as a stored file. */
-  adopt(scratch: string, maxBytes: number): Promise<StoredFile>;
+  adopt(scratch: string, maxBytes: number, meta?: FileMeta): Promise<StoredFile>;
+  /**
+   * A URL the browser can download the file from directly, when the store
+   * serves files itself. The file route redirects there after its checks
+   * instead of streaming the bytes through the server.
+   */
+  directDownloadUrl?(key: string): string | null;
   /** Removes stored files that no live record references. */
   sweepOrphans(liveKeys: Set<string>, olderThanMs: number): Promise<number>;
 }
@@ -155,8 +170,19 @@ export class LocalFileStorage implements FileStorage {
 
 let storage: FileStorage | null = null;
 
+/** Vercel Blob when BLOB_READ_WRITE_TOKEN is set, else this host's disk. */
 export function getStorage(): FileStorage {
-  if (!storage) storage = new LocalFileStorage(getConfig().storageDir);
+  if (storage) return storage;
+  const config = getConfig();
+  if (config.blobToken || config.blobStoreId) {
+    storage = new BlobFileStorage(path.join(/*turbopackIgnore: true*/ config.storageDir, ".scratch"), config.blobToken);
+  } else if (isServerless()) {
+    throw new Error(
+      "No Blob store is connected. On Vercel, connect a Blob store to the project (Storage → Blob) and redeploy.",
+    );
+  } else {
+    storage = new LocalFileStorage(config.storageDir);
+  }
   return storage;
 }
 

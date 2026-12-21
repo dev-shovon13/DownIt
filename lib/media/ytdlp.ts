@@ -27,6 +27,7 @@ import { AppError } from "@/lib/errors/app-error";
 import { convertCaptions } from "./captions";
 import { AUDIO_PRESETS, MIME_BY_EXTENSION, sortAudioOptions, sortVideoOptions, videoLabel } from "./formats";
 import { audioArgs, runFfmpeg } from "./ffmpeg";
+import { bundledBinary } from "./bundled";
 import type { MediaProcessor, ProcessorFetchInput, ProcessorFile, ProcessorFormats, ProcessorInput } from "./processor";
 
 // ─── yt-dlp JSON (the subset used) ──────────────────────────────────────────
@@ -680,7 +681,10 @@ async function probe(bin: string, prefix: string[]): Promise<YtDlpCommand | null
   }
 }
 
-/** Finds yt-dlp: YTDLP_PATH, else `yt-dlp` on PATH, else the Python module. Re-checks a miss after a minute. */
+/**
+ * Finds yt-dlp: YTDLP_PATH, else the binary bundled in ./bin, else `yt-dlp` on
+ * PATH, else the Python module. Re-checks a miss after a minute.
+ */
 export function findYtDlp(): Promise<YtDlpCommand | null> {
   const now = Date.now();
   if (detected) {
@@ -700,6 +704,10 @@ function refresh(): Promise<YtDlpCommand | null> {
     const candidates: Array<[string, string[]]> = config.ytDlpPath
       ? [[config.ytDlpPath, []]]
       : [
+          ...((): Array<[string, string[]]> => {
+            const bundled = bundledBinary("yt-dlp");
+            return bundled ? [[bundled, []]] : [];
+          })(),
           ["yt-dlp", []],
           ["python3", ["-m", "yt_dlp"]],
           ["python", ["-m", "yt_dlp"]],
