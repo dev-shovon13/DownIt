@@ -9,14 +9,32 @@ import "./globals.css";
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
+const siteTitle = "DownIt — Video, audio & caption downloads";
+const siteDescription =
+  "Download videos, audio, and captions from supported platforms in one simple place, through official and permitted integrations.";
+
+/** Public origin, so link previews get absolute image URLs. Falls back to Next's default (localhost or the Vercel URL). */
+function siteUrl(): URL | undefined {
+  const raw = process.env.SITE_URL?.trim();
+  if (!raw) return undefined;
+  try {
+    return new URL(raw);
+  } catch {
+    return undefined;
+  }
+}
+
 export const metadata: Metadata = {
+  metadataBase: siteUrl(),
   title: {
-    default: "DownIt — Video, audio & caption downloads",
+    default: siteTitle,
     template: "%s · DownIt",
   },
-  description:
-    "Download videos, audio, and captions from supported platforms in one simple place, through official and permitted integrations.",
+  description: siteDescription,
   applicationName: "DownIt",
+  // The image itself comes from app/opengraph-image.tsx; X falls back to it.
+  openGraph: { type: "website", siteName: "DownIt", title: siteTitle, description: siteDescription, locale: "en_US" },
+  twitter: { card: "summary_large_image", title: siteTitle, description: siteDescription },
   appleWebApp: { capable: true, title: "DownIt", statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
